@@ -823,7 +823,7 @@ mlir::Value Egglog::parseOperand(std::string_view operandStr, mlir::OpBuilder& b
     return operandOp->getResult(0);
 }
 
-mlir::Operation* Egglog::parseOperation(std::string_view newOpStr, mlir::OpBuilder& builder) {
+mlir::Operation* Egglog::parseOperation(std::string_view newOpStr, mlir::OpBuilder& builder, bool listedInBlock) {
     // llvm::outs() << "PARSING OPERATION: " << newOpStr << "\n";
     std::vector<std::string_view> split = splitExpression(newOpStr);
     std::string_view opName = split[0];
@@ -832,13 +832,17 @@ mlir::Operation* Egglog::parseOperation(std::string_view newOpStr, mlir::OpBuild
         return nullptr;
     }
 
-    for (auto scope = parseScopes.rbegin(); scope != parseScopes.rend(); ++scope) {  // look in the parsed ops caches, innermost block first
+    // look in the parsed ops caches, innermost block first; a listed operation is only looked up in its own block (see the header)
+    for (auto scope = parseScopes.rbegin(); scope != parseScopes.rend(); ++scope) {
         auto found = scope->ops.find(newOpStr);
         if (found != scope->ops.end()) {
             return found->second;
         }
+        if (listedInBlock) {
+            break;
+        }
     }
-    if (parsedOps.find(newOpStr) != parsedOps.end()) {
+    if (!listedInBlock && parsedOps.find(newOpStr) != parsedOps.end()) {
         return parsedOps[newOpStr];
     }
 
@@ -1056,7 +1060,7 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
                 }
             }  // otherwise nothing to place: block arguments and operations placed elsewhere are not operations of this block
         } else {
-            mlir::Operation* op = parseOperation(entry, builder);
+            mlir::Operation* op = parseOperation(entry, builder, true);
             if (op->getBlock() == block) {  // listed twice (the e-graph merged equal operations)
                 continue;
             }

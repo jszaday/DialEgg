@@ -234,8 +234,12 @@ public:
      *      %0 = tensor.empty() : tensor<3x2xf32>
      *      %1 = tensor.empty() : tensor<2x3xf32>
      *      %2 = linalg.transpose %0, %1 : tensor<3x2xf32>, tensor<2x3xf32>
+     *
+     * An operation found in the cache of an enclosing block (or of the top level) is reused as an operand, because it dominates the nested block.
+     * An operation listed in a block must be that block's own: with `listedInBlock` only the cache of the block being rebuilt is consulted,
+     * so an operation of an enclosing block is never moved into the nested block.
      */
-    mlir::Operation* parseOperation(std::string_view, mlir::OpBuilder&);
+    mlir::Operation* parseOperation(std::string_view, mlir::OpBuilder&, bool listedInBlock = false);
     mlir::Value parseValue(std::string_view);
     /** Parses an operand: `(Value <id> <type>)`, `(Get <op> <index>)` (one result of a multi-result op) or a nested operation (its first result). */
     mlir::Value parseOperand(std::string_view, mlir::OpBuilder&);
