@@ -1,4 +1,5 @@
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <vector>
 #include <deque>
@@ -148,6 +149,7 @@ void EqualitySaturationPass::runOnBlock(mlir::Block& block, const std::string& b
     std::ifstream file(egglogExtractedFilePath);
 
     // Parse the extracted egglog file and replace the MLIR operations
+    std::set<mlir::Operation*> rebuiltEffectful;  // rebuilt effectful operations: each original one needs an operation of its own
     std::deque<std::string> lines;  // stable references: parsed operations are cached by views into these lines
     for (const EggifiedOp* eggOp: egglog.eggifiedBlock) {
         if (!eggOp->shouldBeExtracted()) {
@@ -181,6 +183,12 @@ void EqualitySaturationPass::runOnBlock(mlir::Block& block, const std::string& b
         }
 
         mlir::Operation* newOp = egglog.parseOperation(lines.back(), builder);
+
+        if (newOp != nullptr && eggOp->effectful && !rebuiltEffectful.insert(newOp).second) {
+            // Two effectful operations with the same egglog term (e.g. two identical loops) share one cached operation: keep both, at their own position.
+            newOp = builder.clone(*newOp);
+            rebuiltEffectful.insert(newOp);
+        }
 
         if (newOp == nullptr) {  // unreachable: values are handled above
             continue;

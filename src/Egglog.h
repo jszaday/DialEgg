@@ -87,6 +87,10 @@ struct EggifiedOp {
     // true if an unsupported (opaque) operation uses a result: such users are not eggified, so this is read from the MLIR use list
     bool hasUnsupportedUser = false;
 
+    // true if the operation may read or write memory (MLIR's `isMemoryEffectFree` is false, recursively through its regions) or has no side effect information:
+    // such an operation stays anchored in program order, so it is always rebuilt on its own
+    bool effectful = false;
+
     EggifiedOp(size_t id, bool opaque, std::string egglogOp, const std::vector<EggifiedOp*>& operands, const std::vector<mlir::Value>& mlirValues, mlir::Operation* mlirOp)
         : id(id), opaque(opaque), egglogOp(egglogOp), operands(operands), mlirValues(mlirValues), mlirOp(mlirOp) {}
 
@@ -112,7 +116,8 @@ struct EggifiedOp {
      * Opaque ops are never touched and thus do not need to be extracted.
      * Operations with no users must be extracted, in case they were optimized by Egglog.
      * Operations with an opaque user must be extracted, in case they were optimized by Egglog: the user is repointed to the optimized operation.
-     * Operations with a non-opaque user may not be extracted, as the optimized operation will be inlined in the user.
+     * Operations with a non-opaque user may not be extracted, as the optimized operation will be inlined in the user, unless they are effectful.
+     * Effectful operations are always extracted, at their original position: inlining them in a user could move, duplicate or drop their effects.
      */
     bool shouldBeExtracted() const {
         return extractionKind() != ExtractionKind::None;
@@ -129,7 +134,7 @@ struct EggifiedOp {
         if (nested) {
             return hasUnsupportedUser ? ExtractionKind::ForOpaqueUsers : ExtractionKind::None;
         }
-        return hasNonOpaqueUser() && !hasUnsupportedUser ? ExtractionKind::None : ExtractionKind::Root;
+        return hasNonOpaqueUser() && !hasUnsupportedUser && !effectful ? ExtractionKind::None : ExtractionKind::Root;
     }
 
     /** Whether a user that is not opaque consumes this operation, looking through result projections. */

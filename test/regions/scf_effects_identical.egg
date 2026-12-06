@@ -1,0 +1,9 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function memref_store (Op Op Op) Op)
+(function func_return_0 () Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

@@ -12,6 +12,7 @@
 #include "mlir/Dialect/Linalg/IR/Linalg.h"
 #include "mlir/Dialect/Linalg/IR/LinalgInterfaces.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Interfaces/SideEffectInterfaces.h"
 #include "stablehlo/dialect/StablehloOps.h"
 
 #include "Egglog.h"
@@ -1213,6 +1214,7 @@ EggifiedOp* Egglog::eggifyOperation(mlir::Operation* op) {
 
     EggifiedOp* eggifiedOp = EggifiedOp::op(nextId(), ss.str(), operands, op);
     eggifiedOp->nested = regionDepth > 0;
+    eggifiedOp->effectful = !mlir::isMemoryEffectFree(op);
     for (EggifiedOp* operand: eggifiedOp->operands) {
         operand->addUser(eggifiedOp);
     }
