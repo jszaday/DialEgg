@@ -1024,6 +1024,7 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
     parseScopes.emplace_back();
 
     std::vector<std::pair<mlir::Value, mlir::Value>> args;
+    std::set<mlir::Operation*> placed;  // operations put in the block by their own entry: only these can be listed twice
     for (size_t i = 1; i < opStrs.size(); i++) {
         std::string_view entry = opStrs[i];
 
@@ -1071,13 +1072,17 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
             parseOperand(entry, builder);
         } else {
             mlir::Operation* op = parseOperation(entry, builder, true);
-            if (op->getBlock() == block) {  // listed twice (the e-graph merged equal operations)
+            if (placed.count(op)) {  // listed twice (the e-graph merged equal operations)
+                if (!mlir::isMemoryEffectFree(op)) {  // each effectful operation runs: keep a clone at this position, as for the operations of the top level
+                    block->push_back(op->clone());  // not through an OpBuilder: the block has no region yet
+                }
                 continue;
             }
             if (op->getBlock()) {
                 op->remove();
             }
             block->push_back(op);
+            placed.insert(op);
         }
     }
 
