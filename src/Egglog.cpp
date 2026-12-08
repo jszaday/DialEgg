@@ -1110,6 +1110,23 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
         block->getOperations().insert(firstUser->getIterator(), helper);
     }
 
+    // A rewrite may have made an earlier entry use a result of a later operation of the block: that use never dominates its definition.
+    for (mlir::Operation& op: *block) {
+        op.walk([&](mlir::Operation* user) {
+            for (mlir::Value operand: user->getOperands()) {
+                mlir::Operation* def = operand.getDefiningOp();
+                if (def == nullptr || def->getBlock() != block) {
+                    continue;
+                }
+                mlir::Operation* userInBlock = block->findAncestorOpInBlock(*user);
+                if (!def->isBeforeInBlock(userInBlock)) {
+                    llvm::errs() << "Operation '" << user->getName() << "' uses a result of operation '" << def->getName() << "', which comes later in the same block. Check the egglog rewrite rules that made an earlier entry of the (Blk ...) term use a result of a later operation.\n";
+                    exit(1);
+                }
+            }
+        });
+    }
+
     // operations moved into the block (unsupported ones) still use the original block arguments
     for (auto [oldArg, newArg]: args) {
         oldArg.replaceUsesWithIf(newArg, [&](mlir::OpOperand& use) { return block->findAncestorOpInBlock(*use.getOwner()) != nullptr; });
