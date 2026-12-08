@@ -1,0 +1,14 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function arith_addi (Op Op AttrPair Type) Op)
+(function scf_yield (Op) Op)
+(function func_return (Op) Op)
+(function scf_for (Op Op Op Op Region Type) Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+;; the inner body block is (Blk (Arg iv) (Arg t) addi yield), the outer one has five entries: drop the second entry of the inner one
+(rule ((= ?b (Blk ?v)) (= (vec-length ?v) 4))
+      ((union ?b (Blk (vec-of (vec-get ?v 0) (vec-get ?v 2) (vec-get ?v 3))))) :ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

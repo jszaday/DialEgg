@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/DenseSet.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/BuiltinOps.h"
 
@@ -294,6 +295,8 @@ public:
     std::set<mlir::Operation*> regionOpaqueOps;
     /** Block arguments of rebuilt blocks: original argument -> argument of the rebuilt block. */
     llvm::DenseMap<mlir::Value, mlir::Value> argRemap;
+    /** Block arguments of all eggified blocks: one of them without an entry in `argRemap` belongs to a block that was rebuilt without its `(Arg ...)` entry. */
+    llvm::DenseSet<mlir::Value> regionArgs;
     /** Rebuilt equivalent (egglog term) of operations inside regions that have unsupported users, which must be repointed to it. */
     std::map<mlir::Operation*, std::string> opaqueUserReplacements;
 };

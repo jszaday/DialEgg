@@ -797,7 +797,14 @@ mlir::Value Egglog::parseValue(std::string_view valueStr) {
 
     mlir::Value value = eggifiedOp->mlirValues[0];
     auto remapped = argRemap.find(value);  // a block argument of a region that was rebuilt
-    return remapped != argRemap.end() ? remapped->second : value;
+    if (remapped != argRemap.end()) {
+        return remapped->second;
+    }
+    if (regionArgs.count(value)) {  // an argument of an eggified block without a remap: its (Arg ...) entry was dropped. Outer values (function arguments, top-level results) are not in `regionArgs`, and the arguments of enclosing blocks are already remapped
+        llvm::errs() << "Block argument '" << valueStr << "' is used by a rebuilt block, but the (Arg ...) entry that declares it is missing. Check that the egglog rewrite rules keep the (Arg ...) entries of (Blk ...) terms.\n";
+        exit(1);
+    }
+    return value;
 }
 
 mlir::Value Egglog::parseOperand(std::string_view operandStr, mlir::OpBuilder& builder) {
@@ -1231,6 +1238,7 @@ std::string Egglog::eggifyBlock(mlir::Block& block) {
     ss << "(Blk (vec-of";
     for (mlir::BlockArgument arg: block.getArguments()) {  // declare the block arguments first: `(Arg <id of the (Value ...)> <type>)`
         EggifiedOp* eggifiedArg = eggifyValue(arg);
+        regionArgs.insert(arg);
         size_t id = nextId();
         EggifiedOp* declaration = new EggifiedOp(id, true, "(Arg " + std::to_string(eggifiedArg->id) + " " + eggifyType(arg.getType()) + ")", {}, {}, nullptr);
         eggifiedBlock.push_back(declaration);
