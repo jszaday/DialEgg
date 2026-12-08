@@ -1,0 +1,16 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function arith_addi (Op Op AttrPair Type) Op :cost 1000)
+(function scf_yield (Op) Op)
+(function scf_yield_2 (Op Op) Op)
+(function func_return (Op) Op)
+(function scf_for (Op Op Op Op Region Type) Op)
+(function scf_for_2 (Op Op Op Op Op Region Type Type) Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+(let c0 (arith_constant (NamedAttr "value" (IntegerAttr 0 (I32))) (I32)))
+(rule ((= ?q (arith_addi ?v c0 ?a (I32))) (= ?p (scf_for_2 ?l ?u ?st ?i0 ?i1 ?r ?t0 ?t1)))
+      ((union ?q (Get ?p 1))) :ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

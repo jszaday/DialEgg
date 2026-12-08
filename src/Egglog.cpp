@@ -1067,6 +1067,8 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
                     operand->set(value);
                 }
             }  // otherwise nothing to place: block arguments and operations placed elsewhere are not operations of this block
+        } else if (entry.find("(Get ") == 0) {  // an operation that was rewritten to a result of a multi-result operation: nothing to place, only create the operation
+            parseOperand(entry, builder);
         } else {
             mlir::Operation* op = parseOperation(entry, builder, true);
             if (op->getBlock() == block) {  // listed twice (the e-graph merged equal operations)
