@@ -1,0 +1,14 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function arith_addi (Op Op AttrPair Type) Op :cost 1000)
+(function memref_store (Op Op Op) Op)
+(function func_return_0 () Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+(let z (arith_constant (NamedAttr "value" (IntegerAttr 0 (I32))) (I32)))
+;; the opaque value used by a store is the result of the arith.subi
+(rule ((= ?q (arith_addi ?v z ?a (I32))) (= ?s (memref_store (Value ?id (I32)) ?mm ?ci)))
+      ((union ?q (Value ?id (I32)))) :ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

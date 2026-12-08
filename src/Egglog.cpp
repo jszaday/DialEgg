@@ -1012,6 +1012,25 @@ static bool dependsOnBlock(mlir::Operation* op, mlir::Block* block, const std::s
     return false;
 }
 
+void checkOperandsDominated(mlir::Block& block) {
+    // A rewrite may have made an earlier operation use a result of a later operation of the block: that use never dominates its definition.
+    for (mlir::Operation& op: block) {
+        op.walk([&](mlir::Operation* user) {
+            for (mlir::Value operand: user->getOperands()) {
+                mlir::Operation* def = operand.getDefiningOp();
+                if (def == nullptr || def->getBlock() != &block) {
+                    continue;
+                }
+                mlir::Operation* userInBlock = block.findAncestorOpInBlock(*user);
+                if (!def->isBeforeInBlock(userInBlock)) {
+                    llvm::errs() << "Operation '" << user->getName() << "' uses a result of operation '" << def->getName() << "', which comes later in the same block. Check the egglog rewrite rules that made an earlier operation of the block use a result of a later operation.\n";
+                    exit(1);
+                }
+            }
+        });
+    }
+}
+
 // (Blk (vec-of (Arg <value-id> <type>)... <op>...)): the leading Arg entries are the block arguments, the rest the operations in order
 mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& builder) {
     std::vector<std::string_view> split = splitExpression(blockStr);
@@ -1110,22 +1129,7 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
         block->getOperations().insert(firstUser->getIterator(), helper);
     }
 
-    // A rewrite may have made an earlier entry use a result of a later operation of the block: that use never dominates its definition.
-    for (mlir::Operation& op: *block) {
-        op.walk([&](mlir::Operation* user) {
-            for (mlir::Value operand: user->getOperands()) {
-                mlir::Operation* def = operand.getDefiningOp();
-                if (def == nullptr || def->getBlock() != block) {
-                    continue;
-                }
-                mlir::Operation* userInBlock = block->findAncestorOpInBlock(*user);
-                if (!def->isBeforeInBlock(userInBlock)) {
-                    llvm::errs() << "Operation '" << user->getName() << "' uses a result of operation '" << def->getName() << "', which comes later in the same block. Check the egglog rewrite rules that made an earlier entry of the (Blk ...) term use a result of a later operation.\n";
-                    exit(1);
-                }
-            }
-        });
-    }
+    checkOperandsDominated(*block);
 
     // operations moved into the block (unsupported ones) still use the original block arguments
     for (auto [oldArg, newArg]: args) {

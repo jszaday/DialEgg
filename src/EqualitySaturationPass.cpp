@@ -259,6 +259,13 @@ void EqualitySaturationPass::runOnOperation() {
             }
         });
     }
+
+    // after the dead code is gone, so that only operations of the result are checked
+    module.walk([&](mlir::func::FuncOp func) {
+        for (mlir::Block& block: func.getRegion().getBlocks()) {
+            checkOperandsDominated(block);
+        }
+    });
 }
 
 llvm::LogicalResult EqualitySaturationPass::initialize(mlir::MLIRContext* context) {

@@ -188,6 +188,9 @@ struct EggifiedOp {
     }
 };
 
+/** Exits with an error if an operation of `block` (or nested in one) uses a result of a later operation of `block`. */
+void checkOperandsDominated(mlir::Block& block);
+
 /**
  * Holds all egglog informations and operations.
  * The Egglog expressions are in the form of S-expressions.
