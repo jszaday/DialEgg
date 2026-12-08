@@ -1,0 +1,14 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function arith_addi (Op Op AttrPair Type) Op :cost 1000)
+(function memref_load (Op Op Type) Op)
+(function memref_store (Op Op Op) Op)
+(function func_return_0 () Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+(let z (arith_constant (NamedAttr "value" (IntegerAttr 0 (I32))) (I32)))
+(rule ((= ?q (arith_addi ?v z ?a (I32))) (= ?l (memref_load ?mm ?ci (I32))))
+      ((union ?q ?l)) :ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

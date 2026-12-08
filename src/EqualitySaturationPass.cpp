@@ -182,6 +182,15 @@ void EqualitySaturationPass::runOnBlock(mlir::Block& block, const std::string& b
             continue;
         }
 
+        if (eggOp->effectful) {
+            // An effectful root is rebuilt at its own position, which is where an earlier root can no longer use it: if an earlier root already created it as an operand, it would run before the operations in between.
+            auto early = egglog.parsedOps.find(lines.back());
+            if (early != egglog.parsedOps.end() && early->second != nullptr && !rebuiltEffectful.count(early->second)) {
+                llvm::errs() << "Operation '" << early->second->getName() << "' has side effects, so it cannot move before the earlier operation that uses its result: it comes later in the same block. Check the egglog rewrite rules that made an earlier operation of the block use a result of a later operation.\n";
+                exit(1);
+            }
+        }
+
         mlir::Operation* newOp = egglog.parseOperation(lines.back(), builder);
 
         if (newOp != nullptr && eggOp->effectful && !rebuiltEffectful.insert(newOp).second) {
