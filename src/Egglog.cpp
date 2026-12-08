@@ -797,12 +797,20 @@ mlir::Value Egglog::parseValue(std::string_view valueStr) {
 
     mlir::Value value = eggifiedOp->mlirValues[0];
     auto remapped = argRemap.find(value);  // a block argument of a region that was rebuilt
+    if (regionArgs.count(value)) {  // an argument of an eggified block; outer values (function arguments, top-level results) are not in `regionArgs`
+        bool rebuilding = activeBlocks.count(mlir::cast<mlir::BlockArgument>(value).getOwner());
+        if (rebuilding && remapped != argRemap.end()) {
+            return remapped->second;
+        }
+        if (rebuilding) {  // the block is being rebuilt without the (Arg ...) entry of this argument
+            llvm::errs() << "Block argument '" << valueStr << "' is used by a rebuilt block, but the (Arg ...) entry that declares it is missing. Check that the egglog rewrite rules keep the (Arg ...) entries of (Blk ...) terms.\n";
+        } else {  // its block is not being rebuilt: the use is outside of the region (before, after or beside it), or its block lost all its (Arg ...) entries and cannot be told apart
+            llvm::errs() << "Block argument '" << valueStr << "' is used outside of the region that declares it, or in a block whose (Arg ...) entries were all dropped. Check the egglog rewrite rules that made a term outside of that region equal to a term with this block argument (equalities of egglog are not scoped to a region), or that dropped the (Arg ...) entries of (Blk ...) terms.\n";
+        }
+        exit(1);
+    }
     if (remapped != argRemap.end()) {
         return remapped->second;
-    }
-    if (regionArgs.count(value)) {  // an argument of an eggified block without a remap: its (Arg ...) entry was dropped. Outer values (function arguments, top-level results) are not in `regionArgs`, and the arguments of enclosing blocks are already remapped
-        llvm::errs() << "Block argument '" << valueStr << "' is used by a rebuilt block, but the (Arg ...) entry that declares it is missing. Check that the egglog rewrite rules keep the (Arg ...) entries of (Blk ...) terms.\n";
-        exit(1);
     }
     return value;
 }
@@ -1043,6 +1051,7 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
     parseScopes.emplace_back();
 
     std::vector<std::pair<mlir::Value, mlir::Value>> args;
+    std::vector<mlir::Block*> activated;  // original blocks made active by the Arg entries of this block
     std::set<mlir::Operation*> placed;  // operations put in the block by their own entry: only these can be listed twice
     for (size_t i = 1; i < opStrs.size(); i++) {
         std::string_view entry = opStrs[i];
@@ -1057,6 +1066,10 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
             mlir::Value oldArg = eggifiedArg->mlirValues[0];
             mlir::Value newArg = block->addArgument(oldArg.getType(), oldArg.getLoc());
             argRemap[oldArg] = newArg;
+            mlir::Block* oldBlock = mlir::cast<mlir::BlockArgument>(oldArg).getOwner();
+            if (activeBlocks.insert(oldBlock).second) {  // an enclosing parse of the same block keeps it active
+                activated.push_back(oldBlock);
+            }
             args.emplace_back(oldArg, newArg);
         } else if (entry.find("(Value ") == 0) {  // an existing value: an unsupported operation of the region, or an operation that was rewritten to a value
             EggifiedOp* eggified = findEggifiedOp(static_cast<size_t>(svtoll(splitExpression(entry)[1])));
@@ -1136,6 +1149,9 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
         oldArg.replaceUsesWithIf(newArg, [&](mlir::OpOperand& use) { return block->findAncestorOpInBlock(*use.getOwner()) != nullptr; });
     }
 
+    for (mlir::Block* owner: activated) {
+        activeBlocks.erase(owner);
+    }
     parseScopes.pop_back();
 
     return block;

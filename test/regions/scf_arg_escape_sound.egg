@@ -1,0 +1,13 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function arith_addi (Op Op AttrPair Type) Op)
+(function scf_yield (Op) Op)
+(function func_return_2 (Op Op) Op)
+(function scf_for (Op Op Op Op Region Type) Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+(rule ((= ?f (scf_for ?l ?u ?s ?init (Reg (vec-of (Blk (vec-of (Arg ?ib ?ity) (Arg ?ab ?aty) (scf_yield (Value ?ab ?aty)))))) ?t)))
+      ((union (Value ?ab ?aty) ?init)) :ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

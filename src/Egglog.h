@@ -300,6 +300,8 @@ public:
     llvm::DenseMap<mlir::Value, mlir::Value> argRemap;
     /** Block arguments of all eggified blocks: one of them without an entry in `argRemap` belongs to a block that was rebuilt without its `(Arg ...)` entry. */
     llvm::DenseSet<mlir::Value> regionArgs;
+    /** Original blocks that `parseBlock` is rebuilding right now (known from their parsed `(Arg ...)` entries): only their arguments may be used. */
+    std::set<mlir::Block*> activeBlocks;
     /** Rebuilt equivalent (egglog term) of operations inside regions that have unsupported users, which must be repointed to it. */
     std::map<mlir::Operation*, std::string> opaqueUserReplacements;
 };
