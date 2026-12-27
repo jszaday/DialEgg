@@ -291,11 +291,14 @@ public:
     struct ParseScope {
         std::map<std::string_view, mlir::Operation*> ops;
         std::vector<mlir::Operation*> order;  // creation order
+        mlir::Block* block = nullptr;  // the rebuilt block
     };
     std::vector<ParseScope> parseScopes;
 
     /** Unsupported (opaque) operations found inside regions: they are not rebuilt but moved into the rebuilt block. */
     std::set<mlir::Operation*> regionOpaqueOps;
+    /** Unsupported operations of regions that were already moved into a rebuilt block (they left `regionOpaqueOps`). */
+    std::set<mlir::Operation*> movedOpaqueOps;
     /** Block arguments of rebuilt blocks: original argument -> argument of the rebuilt block. */
     llvm::DenseMap<mlir::Value, mlir::Value> argRemap;
     /** Block arguments of all eggified blocks: one of them without an entry in `argRemap` belongs to a block that was rebuilt without its `(Arg ...)` entry. */

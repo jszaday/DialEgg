@@ -1,0 +1,13 @@
+(include "src/base.egg")
+(function arith_constant (AttrPair Type) Op)
+(function arith_addi (Op Op AttrPair Type) Op)
+(function arith_muli (Op Op AttrPair Type) Op :cost 100)
+(function scf_yield (Op) Op)
+(function func_return_2 (Op Op) Op)
+(function scf_for (Op Op Op Op Region Type) Op)
+;; OPS HERE ;;
+;; RULES HERE ;;
+(ruleset rules)
+(rewrite (arith_muli (Value 15 (I32)) ?y ?a (I32)) (arith_addi (Value 15 (I32)) (Value 9 (I32)) ?a (I32)) :ruleset rules)
+(run-schedule (saturate rules))
+;; EXTRACTS HERE ;;

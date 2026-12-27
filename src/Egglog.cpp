@@ -796,6 +796,14 @@ mlir::Value Egglog::parseValue(std::string_view valueStr) {
     }
 
     mlir::Value value = eggifiedOp->mlirValues[0];
+    if (mlir::Operation* def = value.getDefiningOp(); def != nullptr && (regionOpaqueOps.count(def) || movedOpaqueOps.count(def))) {
+        // an unsupported operation of a region is only visible to the block it is placed in (and to the blocks nested in it)
+        bool placed = std::any_of(parseScopes.begin(), parseScopes.end(), [&](const ParseScope& scope) { return scope.block == def->getBlock(); });
+        if (!placed) {
+            llvm::errs() << "Result '" << valueStr << "' of the unsupported operation '" << def->getName() << "' is used where that operation is not placed: the rebuilt block does not list its (Value ...) entry before this use, or the use is outside of the region the operation was moved into. Check the egglog rewrite rules that dropped or reordered the (Value ...) entry of this operation in a (Blk ...) term, or that made a term outside of that region equal to a term that uses it (equalities of egglog are not scoped to a region).\n";
+            exit(1);
+        }
+    }
     auto remapped = argRemap.find(value);  // a block argument of a region that was rebuilt
     if (regionArgs.count(value)) {  // an argument of an eggified block; outer values (function arguments, top-level results) are not in `regionArgs`
         bool rebuilding = activeBlocks.count(mlir::cast<mlir::BlockArgument>(value).getOwner());
@@ -1049,6 +1057,7 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
 
     mlir::Block* block = new mlir::Block();
     parseScopes.emplace_back();
+    parseScopes.back().block = block;
 
     std::vector<std::pair<mlir::Value, mlir::Value>> args;
     std::vector<mlir::Block*> activated;  // original blocks made active by the Arg entries of this block
@@ -1076,6 +1085,7 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
             mlir::Operation* opaqueOp = eggified != nullptr ? eggified->mlirOp : nullptr;
             if (opaqueOp != nullptr && regionOpaqueOps.count(opaqueOp) && opaqueOp->getBlock() != block) {
                 regionOpaqueOps.erase(opaqueOp);  // moved once, at its first position
+                movedOpaqueOps.insert(opaqueOp);
                 opaqueOp->remove();
                 block->push_back(opaqueOp);
 
