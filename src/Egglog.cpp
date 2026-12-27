@@ -1102,6 +1102,10 @@ mlir::Block* Egglog::parseBlock(std::string_view blockStr, mlir::OpBuilder& buil
                             repointed.emplace_back(&operand, parseOperand(replacement->second, builder));
                         } else {
                             mlir::Operation* rebuilt = parseOperation(replacement->second, builder);
+                            if (rebuilt == nullptr || result.getResultNumber() >= rebuilt->getNumResults()) {
+                                llvm::errs() << "Cannot repoint a user of result " << result.getResultNumber() << " of operation '" << result.getOwner()->getName() << "' to '" << replacement->second << "': the replacement has " << (rebuilt == nullptr ? 0 : rebuilt->getNumResults()) << " results. Check that the egglog rewrite rules keep the number of results of multi-result operations.\n";
+                                exit(1);
+                            }
                             repointed.emplace_back(&operand, rebuilt->getResult(result.getResultNumber()));
                         }
                     }
